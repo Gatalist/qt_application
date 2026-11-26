@@ -353,19 +353,21 @@ class WriteExcelDocument:
     
     # заменяем символы в строке
     def replace_symbol(self, text: str) -> str:
-        for symbol in self.symbols_1:
-            text = text.replace(symbol, ';')
-        for symbol in self.symbols_2:
-            text = text.replace(symbol, ' ')
-        text = text.strip()
+        if text is not None:
+            for symbol in self.symbols_1:
+                text = text.replace(symbol, ';')
+            for symbol in self.symbols_2:
+                text = text.replace(symbol, ' ')
+            text = text.strip()
 
-        if len(text) > 0:
-            if text[0] == ';':
-                text = text[1:]
-        if len(text) > 0:
-            if text[-1] == ';':
-                text = text[:-1]
-        return text.strip()
+            if len(text) > 0:
+                if text[0] == ';':
+                    text = text[1:]
+            if len(text) > 0:
+                if text[-1] == ';':
+                    text = text[:-1]
+            return text.strip()
+        return None
 
     @staticmethod
     def out_text(number_string, message):
@@ -373,12 +375,14 @@ class WriteExcelDocument:
 
     @staticmethod
     def delete_symbol_enter(text):
-        pattern = r'[;\n]'
-        # Разделение строки по указанным разделителям
-        result = re.split(pattern, text)
-        # Фильтрация пустых строк из результата
-        result = list(filter(None, result))
-        return ";".join(result)
+        if text is not None:
+            pattern = r'[;\n]'
+            # Разделение строки по указанным разделителям
+            result = re.split(pattern, text)
+            # Фильтрация пустых строк из результата
+            result = list(filter(None, result))
+            return ";".join(result)
+        return None
 
     # добавление фрагмента текста
     def add_text(self, document, cell_object, text: str) -> object:
@@ -423,14 +427,15 @@ class WriteExcelDocument:
         result = 0
         for number_string in document.list_row:
             cell_move_obj = document.get_cell_obj(cell_move, number_string)
-            print(cell_move_obj.value)
+            cell_obj_text = cell_move_obj.value
+            print(cell_obj_text)
             # вырезаем данные с ячейки если она не пустая
-            if cell_move_obj.value is not None:
-                save_to_return_text = cell_move_obj.value
+            if cell_obj_text is not None:
+                save_to_return_text = cell_obj_text
      
                 # вставляем данные в другую ячейку
                 cell_past_obj = document.get_cell_obj(cell_past, number_string)
-                self.add_text(document, cell_past_obj, text=cell_move_obj.value)
+                self.add_text(document, cell_past_obj, text=cell_obj_text)
 
                 # очищаем ячейку откуда копируем текст
                 document.write_result_in_cell(cell_move_obj, None)
@@ -445,7 +450,11 @@ class WriteExcelDocument:
         result = 0
         for number_string in document.list_row:
             cell_obj = document.get_cell_obj(cell, number_string)
-            self.add_text_from_position(document=document, cell=cell_obj, text=text, position=position)
+
+            clear = self.delete_symbol_enter(text)
+            clear_txt = self.replace_symbol(clear)
+
+            self.add_text_from_position(document=document, cell=cell_obj, text=clear_txt, position=position)
 
             yield self.out_text(number_string, text)
             result += 1
@@ -488,7 +497,11 @@ class WriteExcelDocument:
 
                     # в исходной ячейке оставляем только то, что НЕ совпало
                     new_move_text = ";".join(remaining_fragments) if remaining_fragments else None
-                    document.write_result_in_cell(cell_move_obj, new_move_text)
+
+                    clear = self.delete_symbol_enter(new_move_text)
+                    clear_txt = self.replace_symbol(clear)
+
+                    document.write_result_in_cell(cell_move_obj, clear_txt)
 
                     yield self.out_text(number_string, cell_past_text)
                     result += 1
@@ -523,9 +536,12 @@ class WriteExcelDocument:
                     new_parts.extend(matched_fragments)
                     cell_past_text = ";".join(new_parts)
 
-                    document.write_result_in_cell(cell_past_obj, cell_past_text)
+                    clear = self.delete_symbol_enter(cell_past_text)
+                    clear_txt = self.replace_symbol(clear)
 
-                    yield self.out_text(number_string, cell_past_text)
+                    document.write_result_in_cell(cell_past_obj, clear_txt)
+
+                    yield self.out_text(number_string, clear_txt)
                     result += 1
 
         yield f"✅ Изменено строк - {result} \n"
